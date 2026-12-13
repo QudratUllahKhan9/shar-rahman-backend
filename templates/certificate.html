@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: 'Segoe UI', Arial, sans-serif; background: #ddd; }
+  .cert {
+    position: relative; width: 1122px; height: 794px;   /* A4 landscape @96dpi */
+    background:
+      radial-gradient(circle at 50% 55%, rgba(0,0,0,0.035) 0 300px, transparent 320px),
+      #ffffff;
+    overflow: hidden;
+  }
+  /* red top swoosh */
+  .swoosh { position: absolute; top: 0; left: 0; width: 100%; height: 230px; }
+  /* hex pattern hint */
+  .hexpat {
+    position: absolute; inset: 0; opacity: .5;
+    background-image: radial-gradient(circle at center, transparent 58px, rgba(220, 30, 50, .06) 58px, rgba(220,30,50,.06) 59px, transparent 60px);
+    background-size: 160px 140px;
+  }
+
+  /* logo slots (drop images in server/branding: logo1.png, logo2.png) */
+  .logo { position: absolute; top: 34px; width: 118px; height: 96px; display: flex; align-items: center; justify-content: center; }
+  .logo img, .seal img, .sign img { max-width: 100%; max-height: 100%; }
+  .logo .ph, .seal .ph, .sign .ph-script {
+    display: none; color: #b9b9b9; font-size: 11px; letter-spacing: 1px; text-align: center;
+  }
+  .logo.empty { border: 1.5px dashed #d66; border-radius: 10px; }
+  .logo.empty .ph, .seal.empty .ph { display: block; }
+  .logo-left { left: 60px; }
+  .logo-right { right: 60px; }
+
+  .title-wrap { position: absolute; top: 168px; width: 100%; text-align: center; }
+  .cert-of {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 64px; font-weight: 800; letter-spacing: 2px;
+    background: linear-gradient(90deg, #d31027, #ea384d);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .cert-sub {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: 30px; font-weight: 700; color: #e8323e; margin-top: 2px;
+  }
+
+  .holder-wrap { position: absolute; top: 380px; width: 100%; text-align: center; }
+  .holder {
+    display: inline-block; font-family: 'Times New Roman', Georgia, serif;
+    font-size: 34px; font-weight: 700; color: #111; letter-spacing: 1px;
+    border-bottom: 1.5px solid #16213e; padding: 0 40px 6px;
+  }
+  .completed { font-style: italic; font-size: 19px; color: #555; margin-top: 16px; }
+  .course { font-size: 26px; font-weight: 700; color: #111; letter-spacing: .5px; margin-top: 14px; }
+  .ecert { font-size: 15px; font-weight: 700; color: #222; margin-top: 10px; }
+
+  .training-center {
+    position: absolute; left: 58px; bottom: 150px;
+    font-size: 15px; font-weight: 700; color: #111; line-height: 1.5; width: 200px;
+  }
+  .training-center span { font-weight: 400; display: block; }
+
+  .dates {
+    position: absolute; top: 600px; width: 100%;
+    display: flex; justify-content: center; gap: 70px;
+    font-style: italic; font-size: 17px; color: #333;
+  }
+  .dates b { font-style: normal; border-bottom: 1px solid #999; padding: 0 14px 2px; font-weight: 700; color: #111; }
+
+  /* signature row */
+  .signs { position: absolute; bottom: 40px; width: 100%; display: flex; justify-content: center; gap: 110px; align-items: flex-end; }
+  .sign { text-align: center; width: 230px; }
+  .sign .script {
+    font-family: 'Brush Script MT', 'Segoe Script', cursive;
+    font-size: 40px; color: #1b3fa0; line-height: 1; height: 52px;
+  }
+  .sign .name { font-weight: 700; font-size: 15px; color: #111; margin-top: 6px; }
+  .sign .role { font-style: italic; font-size: 12px; color: #333; line-height: 1.4; }
+
+  .seal {
+    width: 108px; height: 108px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .seal.empty { border: 1.5px dashed #4a6fb5; }
+
+  /* QR — fixed bottom-right in every certificate */
+  .qr { position: absolute; right: 26px; bottom: 44px; width: 76px; height: 76px; background: #fff; padding: 4px; }
+  .qr img { width: 100%; height: 100%; }
+</style>
+</head>
+<body>
+  <div class="cert">
+    <div class="hexpat"></div>
+    <svg class="swoosh" viewBox="0 0 1122 230" preserveAspectRatio="none">
+      <path d="M0,150 C280,20 840,20 1122,150 L1122,0 L0,0 Z" fill="#ffffff"/>
+      <path d="M0,150 C280,20 840,20 1122,150" fill="none" stroke="#d31027" stroke-width="16" stroke-linecap="round"/>
+      <path d="M0,170 C280,40 840,40 1122,170" fill="none" stroke="#ea384d" stroke-width="7" stroke-linecap="round" opacity=".65"/>
+    </svg>
+
+    <div class="logo logo-left"><img src="/branding/logo1.png" onerror="this.parentElement.classList.add('empty');this.remove()"><span class="ph">LOGO 1<br>HERE</span></div>
+    <div class="logo logo-right"><img src="/branding/logo2.png" onerror="this.parentElement.classList.add('empty');this.remove()"><span class="ph">LOGO 2<br>HERE</span></div>
+
+    <div class="title-wrap">
+      <div class="cert-of">CERTIFICATE OF</div>
+      <div class="cert-sub">Life Support Training</div>
+    </div>
+
+    <div class="holder-wrap">
+      <div class="holder">{{HOLDER}}</div>
+      <div class="completed">has successfully completed</div>
+      <div class="course">{{COURSE}}</div>
+      <div class="ecert">eCertificateID :{{ECERT_ID}}</div>
+    </div>
+
+    <div class="training-center">
+      TRAINING CENTER:
+      <span>{{CENTER}}</span>
+    </div>
+
+    <div class="dates">
+      <div>Date of issue: <b>{{FROM}}</b></div>
+      <div>Date of expiry: <b>{{EXPIRY}}</b></div>
+    </div>
+
+    <div class="signs">
+      <div class="sign">
+        <div class="script"><img src="/branding/sign1.png" onerror="this.remove()"><span class="ph-script" style="display:block">Signature</span></div>
+        <div class="name">Program Director</div>
+        <div class="role">Training Center Committee</div>
+      </div>
+      <div class="seal"><img src="/branding/seal.png" onerror="this.parentElement.classList.add('empty');this.remove()"><span class="ph">SEAL</span></div>
+      <div class="sign">
+        <div class="script"><img src="/branding/sign2.png" onerror="this.remove()"><span class="ph-script" style="display:block">Signature</span></div>
+        <div class="name">Medical Director</div>
+        <div class="role">Training Center Committee</div>
+      </div>
+    </div>
+
+    <div class="qr"><img src="{{QR}}" alt="QR"></div>
+  </div>
+</body>
+</html>
