@@ -11,7 +11,7 @@ const app = express();
 const allowedOrigins = [
   process.env.FRONTEND_URL,            // e.g. https://shacpr-org-se.vercel.app
   'https://shacpr-org-se.vercel.app',
-  'http://localhost:5173',
+  'https://shar-rahman-deasboard.vercel.app/',
 ].filter(Boolean);
 
 app.use(

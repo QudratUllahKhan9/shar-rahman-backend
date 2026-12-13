@@ -45,7 +45,7 @@ Already included as `server/.env` with your MongoDB Atlas + Cloudinary values.
 ```bash
 cd client
 npm install
-npm run dev      # dashboard on http://localhost:5173
+npm run dev      # dashboard on https://shar-rahman-deasboard.vercel.app/
 ```
 Optional: `VITE_API_URL` in `client/.env` if the API is not on `http://localhost:5000`.
 
