@@ -13,6 +13,11 @@ const certificateSchema = new mongoose.Schema(
       default: 'Active',
     },
     registrationId: { type: String, default: '', trim: true },
+    // one course title per printed document (see coursePages.js on the client)
+    courseRed1: { type: String, default: '', trim: true },
+    courseRed2: { type: String, default: '', trim: true },
+    courseBlue: { type: String, default: '', trim: true },
+    courseYellow: { type: String, default: '', trim: true },
     eCertificateID: { type: String, required: true, unique: true, trim: true },
     qrUrl: { type: String, default: '' },
     pdfUrl: { type: String, default: '' },
