@@ -12,6 +12,7 @@ const certificateSchema = new mongoose.Schema(
       enum: ['Active', 'Expired', 'Revoked'],
       default: 'Active',
     },
+    registrationId: { type: String, default: '', trim: true },
     eCertificateID: { type: String, required: true, unique: true, trim: true },
     qrUrl: { type: String, default: '' },
     pdfUrl: { type: String, default: '' },
