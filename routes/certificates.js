@@ -32,6 +32,10 @@ router.get('/verify/:id', async (req, res) => {
       status: cert.status,
       eCertificateID: cert.eCertificateID,
       registrationId: cert.registrationId || '',
+      courseRed1: cert.courseRed1 || '',
+      courseRed2: cert.courseRed2 || '',
+      courseBlue: cert.courseBlue || '',
+      courseYellow: cert.courseYellow || '',
       qrUrl: cert.qrUrl,
       pdfUrl: cert.pdfUrl,
       certificate: {
@@ -57,6 +61,7 @@ router.post('/', async (req, res) => {
       holderName, courseName, trainingCenter,
       validFrom, expiryDate, status, eCertificateID,
       registrationId = '',
+      courseRed1 = '', courseRed2 = '', courseBlue = '', courseYellow = '',
       template = 'classic',
     } = req.body;
 
@@ -70,6 +75,7 @@ router.post('/', async (req, res) => {
     // 1. Save first so we get an _id for the verification URL
     const doc = await Certificate.create({
       holderName, courseName, trainingCenter, registrationId,
+      courseRed1, courseRed2, courseBlue, courseYellow,
       validFrom, expiryDate, status: status || 'Active', eCertificateID,
       template,
     });
@@ -147,7 +153,11 @@ router.get('/:id', async (req, res) => {
 
 // PUT - update editable fields (certificate layout/design is never altered)
 router.put('/:id', async (req, res) => {
-  const allowed = ['holderName', 'courseName', 'trainingCenter', 'registrationId', 'validFrom', 'expiryDate', 'status', 'template'];
+  const allowed = [
+    'holderName', 'courseName', 'trainingCenter', 'registrationId',
+    'courseRed1', 'courseRed2', 'courseBlue', 'courseYellow',
+    'validFrom', 'expiryDate', 'status', 'template',
+  ];
   const updates = {};
   allowed.forEach((k) => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
   const cert = await Certificate.findByIdAndUpdate(req.params.id, updates, { new: true });
