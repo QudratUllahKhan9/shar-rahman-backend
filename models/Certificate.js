@@ -18,7 +18,13 @@ const certificateSchema = new mongoose.Schema(
     courseRed2: { type: String, default: '', trim: true },
     courseBlue: { type: String, default: '', trim: true },
     courseYellow: { type: String, default: '', trim: true },
+    // BASE id (unique) + the two certificate ids derived from it.
+    // eCertificateID stays the base ("123"); old documents that stored a single
+    // id keep working because the suffixes are optional.
     eCertificateID: { type: String, required: true, unique: true, trim: true },
+    eCertificateIDHsfa: { type: String, default: '', trim: true, index: true },
+    eCertificateIDBls: { type: String, default: '', trim: true, index: true },
+    template: { type: String, default: 'sha_original', trim: true },
     qrUrl: { type: String, default: '' },
     pdfUrl: { type: String, default: '' },
     cloudinaryPublicIds: {
