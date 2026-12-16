@@ -18,10 +18,12 @@ const certificateSchema = new mongoose.Schema(
     courseRed2: { type: String, default: '', trim: true },
     courseBlue: { type: String, default: '', trim: true },
     courseYellow: { type: String, default: '', trim: true },
-    // BASE id (unique) + the two certificate ids derived from it.
-    // eCertificateID stays the base ("123"); old documents that stored a single
-    // id keep working because the suffixes are optional.
+    // TWO plain, independent eCertificate IDs — har certificate ka apna number.
+    //   90901 -> page 1 red cert + page 3 blue card
+    //   90902 -> page 2 red cert + page 4 yellow card
     eCertificateID: { type: String, required: true, unique: true, trim: true },
+    eCertificateID2: { type: String, default: '', trim: true, index: true },
+    // purane records / backwards compatibility ke liye (abhi likhe nahi jaate)
     eCertificateIDHsfa: { type: String, default: '', trim: true, index: true },
     eCertificateIDBls: { type: String, default: '', trim: true, index: true },
     template: { type: String, default: 'sha_original', trim: true },

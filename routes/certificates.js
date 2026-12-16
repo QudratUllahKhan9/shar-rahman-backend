@@ -9,23 +9,40 @@ function fmt(d) {
   return new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-// full verify payload: the two certificates + flat legacy fields
-function verifyPayload(cert) {
-  const list = certIds.certificatesOf(cert);
+function verifyBaseUrl() {
+  return process.env.VERIFY_BASE_URL || process.env.APP_URL || '';
+}
+
+// Har certificate ka apna URL — bas number, koi c/page param nahi.
+function qrFor(id) {
+  const url = `${verifyBaseUrl()}/Certificates/VerifyECertifictae?id=${encodeURIComponent(id)}`;
+  return QRCode.toBuffer(url, { width: 512, margin: 1 })
+    .then((buf) => `data:image/png;base64,${buf.toString('base64')}`);
+}
+
+// Ek scan = ek certificate.
+function verifyPayload(cert, rawId) {
+  const ids = certIds.idsOf(cert);
+  const kind = certIds.kindForId(cert, rawId);
+  const single = certIds.certificateFor(cert, kind);
   return {
     success: true,
-    // 2 certificates, same holder data, each with its OWN eCertificate ID
-    certificates: list,
-    // flat fields kept so an older frontend still renders something
+    // is URL (id) ka certificate
+    id: single.eCertificateID,
+    kind,
+    certificate: single,
+    certificates: [single],
+    // record ke dono numbers (dashboard ke liye)
+    ids,
+    // flat legacy fields
     holderName: cert.holderName,
     courseName: cert.courseName,
     trainingCenter: cert.trainingCenter,
     validFrom: cert.validFrom,
     expiryDate: cert.expiryDate,
     status: cert.status,
-    eCertificateID: cert.eCertificateID,
-    eCertificateIDHsfa: certIds.idsOf(cert).hsfa,
-    eCertificateIDBls: certIds.idsOf(cert).bls,
+    eCertificateID: ids.id1,
+    eCertificateID2: ids.id2,
     registrationId: cert.registrationId || '',
     courseRed1: cert.courseRed1 || '',
     courseRed2: cert.courseRed2 || '',
@@ -33,7 +50,6 @@ function verifyPayload(cert) {
     courseYellow: cert.courseYellow || '',
     qrUrl: cert.qrUrl || '',
     pdfUrl: cert.pdfUrl || '',
-    certificate: list[0] || null,
   };
 }
 
@@ -47,81 +63,129 @@ async function findRecord(id) {
   return Certificate.findOne(certIds.queryForId(raw));
 }
 
-// GET /api/certificates/verify/:id — public.
-// Accepts 123 / 123-HSFA / 123-BLS and always answers with BOTH certificates.
+async function usedNumbers() {
+  const docs = await Certificate.find(
+    {},
+    { eCertificateID: 1, eCertificateID2: 1, eCertificateIDBls: 1, eCertificateIDHsfa: 1 }
+  ).lean();
+  return certIds.usedNumbersFrom(docs);
+}
+
+// GET /api/certificates/next-id — form ke liye agle do numbers (90901, 90902)
+router.get('/next-id', async (req, res) => {
+  try {
+    const used = await usedNumbers();
+    res.json(certIds.allocateIds(used, req.query.start));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/certificates/verify/:id — public, ek number = ek certificate
 router.get('/verify/:id', async (req, res) => {
   try {
     const cert = await findRecord(req.params.id);
     if (!cert) return res.status(404).json({ success: false, error: 'Certificate not found' });
-    res.json(verifyPayload(cert));
+    res.json(verifyPayload(cert, req.params.id));
   } catch {
     res.status(404).json({ success: false, error: 'Certificate not found' });
   }
 });
 
-// POST /api/certificates — create one person = 2 certificates
+// POST /api/certificates — ek person = DO certificates, DO alag numbers.
+// Number na do to server khud agle do free number de deta hai (90901, 90902).
 router.post('/', async (req, res) => {
   try {
     const {
       holderName, courseName, trainingCenter,
-      validFrom, expiryDate, status, eCertificateID,
-      eCertificateIDHsfa, eCertificateIDBls,
+      validFrom, expiryDate, status,
       registrationId = '',
       courseRed1 = '', courseRed2 = '', courseBlue = '', courseYellow = '',
       template = 'sha_original',
     } = req.body;
 
-    if (!holderName || !courseName || !trainingCenter || !validFrom || !expiryDate || !eCertificateID) {
+    const wanted1 = certIds.cleanId(req.body.eCertificateID || req.body.eCertificateID1 || '');
+    const wanted2 = certIds.cleanId(req.body.eCertificateID2 || '');
+
+    if (!holderName || !courseName || !trainingCenter || !validFrom || !expiryDate) {
       return res.status(400).json({ error: 'Missing required fields' });
     }
-
-    const base = certIds.cleanBaseId(eCertificateID);
-    const ids = certIds.idsOf({ eCertificateID: base, eCertificateIDHsfa, eCertificateIDBls });
-
-    if (!ids.hsfa || !ids.bls) {
-      return res.status(400).json({ error: 'Both eCertificate IDs (HSFA + BLS) are required' });
+    if (wanted1 && wanted2 && wanted1.toLowerCase() === wanted2.toLowerCase()) {
+      return res.status(400).json({ error: 'Dono certificate ke eCertificate ID alag hone chahiye' });
     }
-    if (ids.hsfa.toLowerCase() === ids.bls.toLowerCase()) {
-      return res.status(400).json({ error: 'HSFA and BLS eCertificate IDs must be different' });
+
+    const used = await usedNumbers();
+    const auto = certIds.allocateIds(used, wanted1 || undefined);
+    const id1 = wanted1 || auto.id1;
+    const id2 = wanted2 || (wanted2 === '' ? (wanted1 ? auto.id2 : auto.id2) : auto.id2);
+
+    if (id1 === id2) {
+      return res.status(409).json({ error: 'eCertificate ID already used — doosra number do' });
     }
 
     const clash = await Certificate.findOne({
       $or: [
-        { eCertificateID: base },
-        { eCertificateIDHsfa: ids.hsfa },
-        { eCertificateIDBls: ids.bls },
+        { eCertificateID: id1 }, { eCertificateID2: id1 },
+        { eCertificateID: id2 }, { eCertificateID2: id2 },
+        { eCertificateIDBls: id1 }, { eCertificateIDHsfa: id2 },
       ],
     });
-    if (clash) {
-      return res.status(409).json({ error: 'eCertificateID already exists' });
+    if (clash && (!wanted1 || !wanted2)) {
+      // auto number race me clash — dobara allocate
+      const retry = certIds.allocateIds(await usedNumbers(), undefined);
+      return res.status(201).json(await createWith(retry.id1, retry.id2, req.body));
     }
+    if (clash) return res.status(409).json({ error: `eCertificate ID ${wanted1} ya ${wanted2} pehle se maujood hai` });
 
     const doc = await Certificate.create({
       holderName, courseName, trainingCenter, registrationId,
       courseRed1, courseRed2, courseBlue, courseYellow,
       validFrom, expiryDate, status: status || 'Active',
-      eCertificateID: base,
-      eCertificateIDHsfa: ids.hsfa,
-      eCertificateIDBls: ids.bls,
+      eCertificateID: id1,
+      eCertificateID2: id2,
+      eCertificateIDBls: '',
+      eCertificateIDHsfa: '',
       template,
     });
 
-    // one QR per certificate ID (pages 1+3 use BLS, pages 2+4 use HSFA)
-    const baseUrl = process.env.VERIFY_BASE_URL || process.env.APP_URL || '';
-    const qr = async (id, page) =>
-      QRCode.toBuffer(`${baseUrl}/Certificates/VerifyECertifictae?id=${encodeURIComponent(id)}&c=${page}`, {
-        width: 512, margin: 1,
-      }).then((buf) => `data:image/png;base64,${buf.toString('base64')}`);
-
-    doc.qrUrl = await qr(ids.bls, 1);
+    doc.qrUrl = await qrFor(id1);
     await doc.save();
 
-    res.status(201).json({ ...doc.toObject(), certificates: certIds.certificatesOf(doc) });
+    res.status(201).json({
+      ...doc.toObject(),
+      ids: { id1, id2 },
+      certificates: certIds.certificatesOf(doc),
+    });
   } catch (err) {
+    if (err && err.code === 11000) {
+      return res.status(409).json({ error: 'eCertificate ID pehle se maujood hai' });
+    }
     console.error(err);
     res.status(500).json({ error: err.message });
   }
 });
+
+async function createWith(id1, id2, body) {
+  const doc = await Certificate.create({
+    holderName: body.holderName,
+    courseName: body.courseName,
+    trainingCenter: body.trainingCenter,
+    registrationId: body.registrationId || '',
+    courseRed1: body.courseRed1 || '',
+    courseRed2: body.courseRed2 || '',
+    courseBlue: body.courseBlue || '',
+    courseYellow: body.courseYellow || '',
+    validFrom: body.validFrom,
+    expiryDate: body.expiryDate,
+    status: body.status || 'Active',
+    eCertificateID: id1,
+    eCertificateID2: id2,
+    template: body.template || 'sha_original',
+  });
+  doc.qrUrl = await qrFor(id1);
+  await doc.save();
+  return { ...doc.toObject(), ids: { id1, id2 }, certificates: certIds.certificatesOf(doc) };
+}
 
 // GET all
 router.get('/', async (req, res) => {
@@ -129,12 +193,12 @@ router.get('/', async (req, res) => {
   res.json(certs);
 });
 
-// GET one — accepts Mongo _id, base id, …-HSFA or …-BLS
+// GET one — accepts Mongo _id or any of the two numbers
 router.get('/:id', async (req, res) => {
   try {
     const cert = await findRecord(req.params.id);
     if (!cert) return res.status(404).json({ error: 'Not found' });
-    res.json(verifyPayload(cert));
+    res.json(verifyPayload(cert, req.params.id));
   } catch {
     res.status(404).json({ error: 'Not found' });
   }
@@ -145,20 +209,27 @@ router.put('/:id', async (req, res) => {
   const allowed = [
     'holderName', 'courseName', 'trainingCenter', 'registrationId',
     'courseRed1', 'courseRed2', 'courseBlue', 'courseYellow',
-    'eCertificateIDHsfa', 'eCertificateIDBls', 'template',
+    'eCertificateID2', 'template',
     'validFrom', 'expiryDate', 'status',
   ];
   const updates = {};
   allowed.forEach((k) => { if (req.body[k] !== undefined) updates[k] = req.body[k]; });
+  if (updates.eCertificateID2 !== undefined) updates.eCertificateID2 = certIds.cleanId(updates.eCertificateID2);
   if (req.body.eCertificateID !== undefined) {
-    updates.eCertificateID = certIds.cleanBaseId(req.body.eCertificateID);
+    updates.eCertificateID = certIds.cleanId(req.body.eCertificateID);
   }
-  if (updates.eCertificateIDHsfa && updates.eCertificateIDHsfa === updates.eCertificateIDBls) {
-    return res.status(400).json({ error: 'HSFA and BLS eCertificate IDs must be different' });
+  if (updates.eCertificateID && updates.eCertificateID2 &&
+      updates.eCertificateID === updates.eCertificateID2) {
+    return res.status(400).json({ error: 'Dono certificate ke eCertificate ID alag hone chahiye' });
   }
-  const cert = await Certificate.findByIdAndUpdate(req.params.id, updates, { new: true });
-  if (!cert) return res.status(404).json({ error: 'Not found' });
-  res.json({ ...cert.toObject(), certificates: certIds.certificatesOf(cert) });
+  try {
+    const cert = await Certificate.findByIdAndUpdate(req.params.id, updates, { new: true });
+    if (!cert) return res.status(404).json({ error: 'Not found' });
+    res.json({ ...cert.toObject(), ids: certIds.idsOf(cert), certificates: certIds.certificatesOf(cert) });
+  } catch (err) {
+    if (err && err.code === 11000) return res.status(409).json({ error: 'eCertificate ID already used' });
+    res.status(500).json({ error: err.message });
+  }
 });
 
 // DELETE
